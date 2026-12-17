@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DHAKA VICE: Bangla Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #070b14; font-family: 'Inter', sans-serif; color: #f8fafc;
+    }
+    #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+    .font-gta { font-family: 'Chakra Petch', sans-serif; letter-spacing: 0.04em; }
+    .glass {
+      background: rgba(8, 13, 25, 0.80);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+    }
+    .glass-soft {
+      background: rgba(15, 23, 42, 0.68);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .star-on { color: #facc15; text-shadow: 0 0 12px rgba(250, 204, 21, 0.95); }
+    .star-off { color: rgba(255, 255, 255, 0.18); }
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.04); opacity: 0.88; }
+    }
+    .pulse-glow { animation: pulseGlow 1.5s infinite ease-in-out; }
+    #flight-transition {
+      position: fixed; inset: 0; z-index: 70; pointer-events: none;
+      opacity: 0; transition: opacity 0.7s ease;
+      background: radial-gradient(circle at 50% 40%, #bae6fd 0%, #0284c7 48%, #090d16 100%);
+    }
+    #flight-transition.active { opacity: 1; pointer-events: all; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: rgba(16,185,129,0.55); border-radius: 99px; }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Start Screen -->
+  <div id="start-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-gradient-to-b from-black/40 via-emerald-950/55 to-black/85">
+    <div class="glass rounded-3xl p-6 sm:p-9 max-w-2xl w-full text-center border-emerald-400/35">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-bold uppercase tracking-widest mb-4">
+        <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+        Open World 3D • Vercel Ready • Bangladesh
+      </div>
+      <h1 class="font-gta text-5xl sm:text-7xl font-bold bg-gradient-to-r from-emerald-400 via-lime-300 to-amber-300 bg-clip-text text-transparent leading-none mb-2">
+        DHAKA VICE
+      </h1>
+      <p class="font-gta text-sm sm:text-base tracking-widest text-emerald-200/90 uppercase mb-4">Bangla Edition</p>
+      <p class="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto mb-6 leading-relaxed">
+        Motijheel Central Bank, Gulshan &amp; Banani, Old Dhaka / Lalbagh Fort, Hatirjheel Illuminated Bridge, Hazrat Shahjalal Int'l Airport &amp; the Bike Stunt Park. Drive CNGs, superbikes, sports cars &amp; fly worldwide.
+      </p>
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-[10px] sm:text-[11px] text-slate-300 mb-6">
+        <div class="bg-white/5 rounded-xl p-2 border border-white/10"><b class="text-emerald-300">WASD</b><br/>Move/Drive</div>
+        <div class="bg-white/5 rounded-xl p-2 border border-white/10"><b class="text-emerald-300">F / E</b><br/>Enter/Exit</div>
+        <div class="bg-white/5 rounded-xl p-2 border border-white/10"><b class="text-emerald-300">SHIFT</b><br/>Nitro/Sprint</div>
+        <div class="bg-white/5 rounded-xl p-2 border border-white/10"><b class="text-emerald-300">M / V</b><br/>Map / Cars</div>
+        <div class="bg-white/5 rounded-xl p-2 border border-white/10"><b class="text-emerald-300">B / J</b><br/>Shop / Jobs</div>
+        <div class="bg-white/5 rounded-xl p-2 border border-white/10"><b class="text-emerald-300">G / R</b><br/>Fly / Radio</div>
+      </div>
+      <button id="btn-play" class="w-full py-4 rounded-2xl font-gta text-xl sm:text-2xl font-bold bg-gradient-to-r from-emerald-500 via-teal-400 to-lime-400 hover:brightness-110 text-slate-950 shadow-xl shadow-emerald-500/30 transition active:scale-95">
+        PLAY DHAKA VICE
+      </button>
+    </div>
+  </div>
+
+  <!-- Cinematic Flight Transition -->
+  <div id="flight-transition" class="flex flex-col items-center justify-center p-6 text-center">
+    <div class="glass rounded-3xl p-8 max-w-md w-full border-sky-300/40">
+      <div class="text-6xl mb-3 animate-bounce">✈️</div>
+      <h2 id="ft-title" class="font-gta text-2xl sm:text-3xl font-bold text-white">Departing Dhaka (DAC)</h2>
+      <p id="ft-sub" class="text-sky-200 text-sm mt-1">Cruising at 36,000 ft above the clouds...</p>
+    </div>
+  </div>
+
+  <!-- Main HUD -->
+  <div id="hud" class="fixed inset-0 z-10 pointer-events-none hidden">
+    <!-- Top Left: Active Mission -->
+    <div class="absolute top-3 left-3 sm:top-4 sm:left-4 max-w-xs sm:max-w-sm glass rounded-2xl px-4 py-2.5 border-l-4 border-amber-400">
+      <div class="flex items-center justify-between gap-4">
+        <span class="text-[10px] font-bold uppercase tracking-widest text-amber-400">Active Mission</span>
+        <span id="hud-m-reward" class="text-[11px] font-bold text-emerald-300">৳150,000</span>
+      </div>
+      <div id="hud-m-title" class="font-gta text-sm sm:text-base font-bold text-white leading-tight mt-0.5">Motijheel Bank Heist</div>
+      <div id="hud-m-desc" class="text-[11px] text-slate-300 mt-0.5">Infiltrate the red vault beacon at Bangladesh Central Bank.</div>
+    </div>
+
+    <!-- Top Right: Cash, Income, Wanted, District, Radio, Time -->
+    <div class="absolute top-3 right-3 sm:top-4 sm:right-4 flex flex-col items-end gap-2">
+      <div class="glass rounded-2xl px-4 py-2 flex items-center gap-4">
+        <div class="text-right">
+          <div id="hud-cash" class="font-gta text-xl sm:text-2xl font-bold text-emerald-400 leading-none">৳ 100,000</div>
+          <div id="hud-income" class="text-[10px] text-emerald-200/80 mt-0.5">+৳0 / cycle</div>
+        </div>
+        <div class="h-8 w-px bg-white/15"></div>
+        <div>
+          <div class="text-[9px] uppercase tracking-wider text-slate-400 text-right">Wanted</div>
+          <div id="hud-stars" class="text-sm sm:text-base leading-none">
+            <span class="star-off">★</span><span class="star-off">★</span><span class="star-off">★</span><span class="star-off">★</span><span class="star-off">★</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-end gap-1.5">
+        <div class="glass-soft rounded-xl px-2.5 py-1 text-[11px] font-semibold text-amber-300 flex items-center gap-1">
+          <span>📍</span><span id="hud-district">Motijheel</span>
+        </div>
+        <div class="glass-soft rounded-xl px-2.5 py-1 text-[11px] font-semibold text-sky-300 flex items-center gap-1">
+          <span id="hud-country-flag">🇧🇩</span><span id="hud-country">Dhaka</span>
+        </div>
+        <div class="glass-soft rounded-xl px-2.5 py-1 text-[11px] font-semibold text-slate-200 flex items-center gap-1">
+          <span>🕒</span><span id="hud-time">18:10</span>
+        </div>
+      </div>
+
+      <button id="btn-radio" class="pointer-events-auto glass-soft hover:bg-white/15 rounded-xl px-3 py-1 text-[11px] font-semibold text-emerald-200 flex items-center gap-1.5 transition">
+        <span>♫</span><span id="hud-radio">Radio: OFF (R)</span>
+      </button>
+    </div>
+
+    <!-- Bottom Left: Minimap + HP/Armor -->
+    <div class="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 flex flex-col gap-2">
+      <div id="minimap-btn" class="relative rounded-2xl overflow-hidden border-2 border-white/25 shadow-2xl bg-slate-950/90 pointer-events-auto cursor-pointer">
+        <canvas id="minimap" width="168" height="168" class="w-32 h-32 sm:w-40 sm:h-40 block"></canvas>
+        <div class="absolute bottom-1 right-1.5 text-[9px] font-bold bg-black/60 text-emerald-300 px-1.5 rounded">M: MAP</div>
+      </div>
+      <div class="glass-soft rounded-xl p-2 flex flex-col gap-1.5 w-32 sm:w-40">
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-bold text-emerald-400 w-4">HP</span>
+          <div class="flex-1 h-2 bg-white/10 rounded-full overflow-hidden">
+            <div id="hud-hp" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 w-full transition-all duration-200"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-bold text-sky-400 w-4">AR</span>
+          <div class="flex-1 h-2 bg-white/10 rounded-full overflow-hidden">
+            <div id="hud-armor" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 w-5/6 transition-all duration-200"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Right: Context Prompt, Speedometer, Quick Menu Buttons -->
+    <div class="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 flex flex-col items-end gap-2">
+      <div id="hud-prompt" class="hidden glass rounded-xl px-4 py-2 text-xs sm:text-sm font-bold text-amber-300 border border-amber-400/40 pulse-glow">
+        Press F to Enter Vehicle
+      </div>
+
+      <div id="hud-veh" class="hidden glass rounded-2xl px-4 py-2.5 text-right min-w-[155px]">
+        <div id="hud-veh-name" class="text-[10px] font-bold text-emerald-300 uppercase tracking-wider">Green CNG</div>
+        <div class="flex items-baseline justify-end gap-1">
+          <span id="hud-speed" class="font-gta text-3xl font-bold text-white leading-none">0</span>
+          <span class="text-[10px] text-slate-400 font-bold">KM/H</span>
+        </div>
+        <div id="hud-alt-row" class="hidden text-[10px] text-sky-300 font-semibold mt-0.5">ALT: <span id="hud-alt">0</span> FT</div>
+      </div>
+
+      <div class="flex flex-wrap justify-end gap-1.5 pointer-events-auto max-w-md">
+        <button data-modal="modal-garage" class="quick-btn glass-soft hover:bg-white/15 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">🚗 Garage (V)</button>
+        <button data-modal="modal-props" class="quick-btn glass-soft hover:bg-white/15 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">🏢 Props (B)</button>
+        <button data-modal="modal-missions" class="quick-btn glass-soft hover:bg-white/15 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">🎯 Missions (J)</button>
+        <button data-modal="modal-flights" class="quick-btn glass-soft hover:bg-sky-500/25 border-sky-400/35 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-sky-200">✈️ Flights (G)</button>
+        <button data-modal="modal-map" class="quick-btn glass-soft hover:bg-white/15 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">🗺️ Map (M)</button>
+        <button id="btn-mobile-f" class="sm:hidden glass-soft bg-emerald-500/25 px-3 py-1.5 rounded-xl text-[11px] font-bold text-emerald-300">F: Car</button>
+      </div>
+    </div>
+
+    <!-- Center Toast -->
+    <div id="toast" class="absolute top-20 left-1/2 -translate-x-1/2 glass rounded-2xl px-5 py-2.5 text-sm font-bold text-white border border-emerald-400/45 opacity-0 transition-opacity duration-300 text-center max-w-sm">
+      Welcome to Dhaka Vice!
+    </div>
+  </div>
+
+  <!-- Full-Screen Map Modal (M) -->
+  <div id="modal-map" class="modal fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass rounded-3xl p-4 sm:p-6 max-w-2xl w-full flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-gta text-2xl font-bold text-emerald-400">Dhaka City Radar</h2>
+          <p class="text-xs text-slate-400">6 Districts • Rivers • HSIA Airport • Bike Stunt Park</p>
+        </div>
+        <button class="modal-close px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">✕ Close</button>
+      </div>
+      <div class="rounded-2xl overflow-hidden border border-white/15 bg-slate-950">
+        <canvas id="fullmap" width="640" height="460" class="w-full h-auto block"></canvas>
+      </div>
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-[10px] font-semibold text-slate-300">
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-white"></span>Player</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Mission</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Bank</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>Airport</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>Stunt Park</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>Water</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Garage / Dealership Modal (V) -->
+  <div id="modal-garage" class="modal fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass rounded-3xl p-5 sm:p-6 max-w-2xl w-full max-h-[85vh] flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-gta text-2xl font-bold text-amber-300">Gulshan Dealership &amp; Garage</h2>
+          <p class="text-xs text-slate-400">Buy &amp; spawn any vehicle beside you • Balance: <span class="shop-balance text-emerald-400 font-bold">৳100,000</span></p>
+        </div>
+        <button class="modal-close px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">✕ Close</button>
+      </div>
+      <div id="list-garage" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Properties & Businesses Modal (B) -->
+  <div id="modal-props" class="modal fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass rounded-3xl p-5 sm:p-6 max-w-2xl w-full max-h-[85vh] flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-gta text-2xl font-bold text-emerald-400">Houses &amp; Businesses</h2>
+          <p class="text-xs text-slate-400">Own Dhaka real estate &amp; earn passive ৳ every 10s • Balance: <span class="shop-balance text-emerald-400 font-bold">৳100,000</span></p>
+        </div>
+        <button class="modal-close px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">✕ Close</button>
+      </div>
+      <div id="list-props" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Missions Modal (J) -->
+  <div id="modal-missions" class="modal fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass rounded-3xl p-5 sm:p-6 max-w-2xl w-full max-h-[85vh] flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-gta text-2xl font-bold text-amber-400">Missions &amp; Jobs</h2>
+          <p class="text-xs text-slate-400">Pick a heist, stunt trial, delivery, or cargo job.</p>
+        </div>
+        <button class="modal-close px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">✕ Close</button>
+      </div>
+      <div id="list-missions" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
+  <!-- World Flights Modal (G) -->
+  <div id="modal-flights" class="modal fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass rounded-3xl p-5 sm:p-6 max-w-2xl w-full max-h-[85vh] flex flex-col gap-4 border-sky-400/30">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-gta text-2xl font-bold text-sky-300">HSIA World Flights (DAC)</h2>
+          <p class="text-xs text-slate-400">Fly from Hazrat Shahjalal Int'l Airport to 10 global cities!</p>
+        </div>
+        <button class="modal-close px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">✕ Close</button>
+      </div>
+      <div id="list-flights" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DATA: DISTRICTS, VEHICLES, PROPERTIES, MISSIONS, 10 WORLD COUNTRIES
+    // =========================================================================
+    const WORLD_SIZE = 780;
+    const HALF = WORLD_SIZE / 2;
+
+    const DISTRICTS = [
+      { id: 'motijheel', name: 'Motijheel Financial', x: 0, z: -20, r: 95, color: '#ef4444' },
+      { id: 'gulshan', name: 'Gulshan & Banani', x: 180, z: -165, r: 110, color: '#a855f7' },
+      { id: 'olddhaka', name: 'Old Dhaka / Lalbagh', x: -175, z: 145, r: 105, color: '#f59e0b' },
+      { id: 'hatirjheel', name: 'Hatirjheel Lake', x: 165, z: 115, r: 105, color: '#06b6d4' },
+      { id: 'airport', name: 'Shahjalal Int\'l Airport', x: -170, z: -175, r: 125, color: '#38bdf8' },
+      { id: 'stuntpark', name: 'Bike Stunt Park', x: 0, z: 235, r: 85, color: '#10b981' },
+    ];
+
+    const VEHICLES_CATALOG = [
+      { id: 'cng', type: 'cng', name: 'Green CNG Auto-Rickshaw', price: 15000, speed: 36, color: 0x059669, desc: 'Iconic Bangladeshi 3-wheeler. Nimble in Motijheel traffic.' },
+      { id: 'rickshaw', type: 'rickshaw', name: 'Colorful Dhaka Rickshaw', price: 5000, speed: 22, color: 0xe11d48, desc: 'Hand-painted canopy classic of Old Dhaka.' },
+      { id: 'superbike', type: 'bike', name: 'Dhaka Superbike 1000', price: 75000, speed: 66, color: 0xf97316, desc: 'Built for the Bike Stunt & Obstacle Park with high jump!' },
+      { id: 'sports', type: 'sports', name: 'Gulshan Exotic GT', price: 220000, speed: 74, color: 0xef4444, desc: 'Blazing acceleration, drift feel & glowing LED trim.' },
+      { id: 'bus', type: 'bus', name: 'Dhaka Metro City Bus', price: 130000, speed: 38, color: 0xd97706, desc: 'Heavy-duty commuter beast.' },
+      { id: 'plane', type: 'plane', name: 'Private Jet / Airplane', price: 450000, speed: 120, color: 0xf8fafc, desc: 'Full pitch/yaw/roll takeoff from HSIA runway!' },
+    ];
+
+    const PROPS_CATALOG = [
+      { id: 'tea', kind: 'Business', name: 'Old Dhaka Tea Stall', price: 20000, income: 800, desc: '24/7 cha, singara & local buzz.' },
+      { id: 'startup', kind: 'Business', name: 'Banani Tech Startup', price: 140000, income: 4200, desc: 'High-growth fintech studio in Banani.' },
+      { id: 'garment', kind: 'Business', name: 'Garment Factory', price: 320000, income: 10500, desc: 'Export powerhouse generating steady BDT.' },
+      { id: 'restaurant', kind: 'Business', name: 'Gulshan Fine Restaurant', price: 95000, income: 2800, desc: 'Kacchi biryani & rooftop dining.' },
+      { id: 'lalbagh_house', kind: 'House', name: 'Lalbagh Heritage House', price: 85000, income: 1200, desc: 'Classic red-brick Mughal courtyard home.' },
+      { id: 'gulshan_penthouse', kind: 'House', name: 'Gulshan Penthouse', price: 280000, income: 3500, desc: 'Glass skyline penthouse with lake view.' },
+      { id: 'banani_villa', kind: 'House', name: 'Banani Villa', price: 580000, income: 7500, desc: 'Ultra-luxury estate with private driveway.' },
+    ];
+
+    const MISSIONS = [
+      { id: 'bank_heist', title: 'Motijheel Bank Heist', desc: 'Enter the red vault beacon at Bangladesh Central Bank & evade police!', reward: 150000, target: { x: 0, z: -26 }, wanted: 3, type: 'heist' },
+      { id: 'heist_escape', title: 'Escape to Gulshan Safehouse', desc: 'Lose the heat and deliver the BDT cash to Gulshan!', reward: 90000, target: { x: 180, z: -150 }, wanted: 0, type: 'escape' },
+      { id: 'bike_trial', title: 'Bike Obstacle Time Trial', desc: 'Race to the Bike Stunt Park ramps & clear the glowing hoops!', reward: 55000, target: { x: 0, z: 230 }, wanted: 0, type: 'stunt' },
+      { id: 'cng_taxi', title: 'CNG Express Delivery', desc: 'Deliver the parcel from Old Dhaka to Hatirjheel Promenade.', reward: 35000, target: { x: 155, z: 95 }, wanted: 0, type: 'job' },
+      { id: 'airport_cargo', title: 'Airport Cargo Run', desc: 'Rush the diplomatic cargo to HSIA Runway!', reward: 65000, target: { x: -170, z: -155 }, wanted: 0, type: 'cargo' },
+    ];
+
+    const COUNTRIES = [
+      { id: 'bd', name: 'Dhaka, Bangladesh', code: 'DAC', fare: 0, bonus: 0, flag: '🇧🇩', sky: 0x0f1c34, fog: 0x16243d },
+      { id: 'in', name: 'Kolkata, India', code: 'CCU', fare: 15000, bonus: 25000, flag: '🇮🇳', sky: 0x451a03, fog: 0x7c2d12 },
+      { id: 'ae', name: 'Dubai, UAE', code: 'DXB', fare: 55000, bonus: 85000, flag: '🇦🇪', sky: 0x451a03, fog: 0xb45309 },
+      { id: 'gb', name: 'London, UK', code: 'LHR', fare: 85000, bonus: 130000, flag: '🇬🇧', sky: 0x1e293b, fog: 0x475569 },
+      { id: 'us', name: 'New York, USA', code: 'JFK', fare: 110000, bonus: 175000, flag: '🇺🇸', sky: 0x0c1933, fog: 0x1e3a8a },
+      { id: 'jp', name: 'Tokyo, Japan', code: 'HND', fare: 75000, bonus: 115000, flag: '🇯🇵', sky: 0x2e1065, fog: 0x701a75 },
+      { id: 'sg', name: 'Singapore', code: 'SIN', fare: 45000, bonus: 70000, flag: '🇸🇬', sky: 0x042f2e, fog: 0x0f766e },
+      { id: 'fr', name: 'Paris, France', code: 'CDG', fare: 80000, bonus: 120000, flag: '🇫🇷', sky: 0x172554, fog: 0x3730a3 },
+      { id: 'sa', name: 'Makkah, Saudi Arabia', code: 'JED', fare: 48000, bonus: 78000, flag: '🇸🇦', sky: 0x1c1917, fog: 0x44403c },
+      { id: 'my', name: 'Kuala Lumpur, Malaysia', code: 'KUL', fare: 40000, bonus: 65000, flag: '🇲🇾', sky: 0x064e3b, fog: 0x047857 },
+      { id: 'au', name: 'Sydney, Australia', code: 'SYD', fare: 95000, bonus: 145000, flag: '🇦🇺', sky: 0x0c4a6e, fog: 0x0284c7 },
+    ];
+
+    const state = {
+      started: false,
+      cash: 100000,
+      wanted: 0,
+      hp: 100,
+      armor: 85,
+      ownedProps: new Set(),
+      missionIdx: 0,
+      inVehicle: null,
+      country: COUNTRIES[0],
+      radioIdx: 0, // 0=OFF, 1=Foorti, 2=Night Drive, 3=Ambience
+      timeOfDay: 18.2, // Start at dramatic golden-hour / dusk!
+      lastIncome: 0,
+    };
+
+    // =========================================================================
+    // 2. WEB AUDIO API: BANGLA RADIO, SIREN & SFX
+    // =========================================================================
+    const RADIO_NAMES = ['OFF', 'Radio Foorti Beats', 'Dhaka Night Drive', 'City Ambience'];
+    let audioCtx = null;
+    let radioTimer = null;
+    let step = 0;
+
+    function initAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, dur = 0.12, type = 'sine', vol = 0.06) {
+      if (!audioCtx) return;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    }
+
+    function sfx(name) {
+      initAudio();
+      if (name === 'cash') {
+        playTone(987, 0.09, 'triangle', 0.09);
+        setTimeout(() => playTone(1318, 0.18, 'triangle', 0.09), 75);
+      } else if (name === 'alarm') {
+        playTone(720, 0.18, 'square', 0.06);
+        setTimeout(() => playTone(520, 0.18, 'square', 0.06), 190);
+      } else if (name === 'horn') {
+        playTone(310, 0.2, 'sawtooth', 0.06);
+        playTone(395, 0.2, 'sawtooth', 0.05);
+      } else if (name === 'enter') {
+        playTone(210, 0.1, 'triangle', 0.08);
+        setTimeout(() => playTone(320, 0.12, 'triangle', 0.08), 65);
+      }
+    }
+
+    function cycleRadio() {
+      initAudio();
+      state.radioIdx = (state.radioIdx + 1) % RADIO_NAMES.length;
+      document.getElementById('hud-radio').textContent = `Radio: ${RADIO_NAMES[state.radioIdx]} (R)`;
+      if (radioTimer) { clearInterval(radioTimer); radioTimer = null; }
+      if (state.radioIdx === 0) return;
+
+      step = 0;
+      const ms = state.radioIdx === 1 ? 195 : state.radioIdx === 2 ? 240 : 420;
+      radioTimer = setInterval(() => {
+        const s = step % 8;
+        if (state.radioIdx === 1) {
+          // Radio Foorti Beats: dhol/tabla bass groove + deshi lead
+          if (s === 0 || s === 3 || s === 6) playTone(92, 0.11, 'triangle', 0.11);
+          if (s === 2 || s === 4 || s === 7) playTone(190, 0.06, 'sine', 0.06);
+          const mel = [293.66, 329.63, 392, 440, 523.25, 440, 392, 329.63];
+          playTone(mel[s], 0.1, 'sine', 0.045);
+        } else if (state.radioIdx === 2) {
+          // Dhaka Night Drive synthwave
+          if (s % 2 === 0) playTone(110, 0.18, 'sawtooth', 0.032);
+          const arp = [220, 261.63, 329.63, 392, 440, 392, 329.63, 261.63];
+          playTone(arp[s], 0.14, 'triangle', 0.035);
+        } else {
+          // City Ambience
+          if (s === 0 && state.wanted > 0) playTone(660, 0.2, 'sine', 0.035);
+          if (s === 4) playTone(140, 0.28, 'sine', 0.025);
+        }
+        step++;
+      }, ms);
+      showToast(`♫ ${RADIO_NAMES[state.radioIdx]}`);
+    }
+
+    // =========================================================================
+    // 3. PROCEDURAL HIGH-RES CANVAS TEXTURES
+    // =========================================================================
+    function makeRoadTex() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#22272f'; ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 6000; i++) {
+        const v = 26 + Math.random() * 28;
+        ctx.fillStyle = `rgb(${v},${v+2},${v+4})`;
+        ctx.fillRect(Math.random()*512, Math.random()*512, 2, 2);
+      }
+      ctx.fillStyle = '#facc15';
+      for (let y = 16; y < 512; y += 84) ctx.fillRect(249, y, 14, 48);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(18, 0, 8, 512); ctx.fillRect(486, 0, 8, 512);
+      // Crosswalk edge
+      ctx.fillStyle = 'rgba(248,250,252,0.8)';
+      for (let x = 44; x < 460; x += 48) ctx.fillRect(x, 12, 26, 28);
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      return t;
+    }
+
+    function makeFacadeTex(base, winColor, label = '') {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = base; ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 32) {
+        ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.fillRect(0, y, 256, 2);
+      }
+      for (let r = 0; r < 6; r++) {
+        for (let col = 0; col < 4; col++) {
+          const lit = Math.random() > 0.32;
+          ctx.fillStyle = lit ? winColor : '#0f172a';
+          ctx.fillRect(16 + col * 60, 18 + r * 36, 40, 20);
+          ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+          ctx.strokeRect(16 + col * 60, 18 + r * 36, 40, 20);
+        }
+      }
+      if (label) {
+        ctx.fillStyle = '#047857'; ctx.fillRect(0, 224, 256, 32);
+        ctx.fillStyle = '#fef08a'; ctx.font = 'bold 16px sans-serif';
+        ctx.textAlign = 'center'; ctx.fillText(label, 128, 246);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeRunwayTex() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1b2028'; ctx.fillRect(0, 0, 256, 512);
+      ctx.fillStyle = '#f8fafc';
+      for (let x = 22; x < 230; x += 28) if (Math.abs(x-120)>14) ctx.fillRect(x, 18, 12, 46);
+      for (let y = 96; y < 480; y += 54) ctx.fillRect(122, y, 12, 30);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(6, 0, 6, 512); ctx.fillRect(244, 0, 6, 512);
+      const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; return t;
+    }
+
+    // =========================================================================
+    // 4. THREE.JS RENDERER, SCENE, LIGHTING & DAY/NIGHT
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f1c34);
+    scene.fog = new THREE.FogExp2(0x16243d, 0.0021);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 1400);
+
+    const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.7);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffedd5, 1.4);
+    sunLight.position.set(160, 180, 120);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    const sd = 240;
+    sunLight.shadow.camera.left = -sd; sunLight.shadow.camera.right = sd;
+    sunLight.shadow.camera.top = sd; sunLight.shadow.camera.bottom = -sd;
+    scene.add(sunLight);
+
+    // =========================================================================
+    // 5. WORLD CONSTRUCTION (6 DISTRICTS, WATER, AIRPORT, STUNT PARK)
+    // =========================================================================
+    const colliders = [];
+    const vehicles = [];
+    const policeCars = [];
+    const waterMeshes = [];
+    const stuntRings = [];
+
+    function buildGroundAndRoads() {
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(WORLD_SIZE + 200, WORLD_SIZE + 200),
+        new THREE.MeshStandardMaterial({ color: 0x264b2a, roughness: 0.96 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const rTex = makeRoadTex();
+      const rMat = new THREE.MeshStandardMaterial({ map: rTex, roughness: 0.82 });
+      [-180, -90, 0, 90, 180].forEach(pos => {
+        const ns = new THREE.Mesh(new THREE.PlaneGeometry(20, WORLD_SIZE), rMat);
+        ns.rotation.x = -Math.PI / 2; ns.position.set(pos, 0.06, 0); ns.receiveShadow = true; scene.add(ns);
+        const ew = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_SIZE, 20), rMat);
+        ew.rotation.x = -Math.PI / 2; ew.rotation.z = Math.PI / 2; ew.position.set(0, 0.07, pos); ew.receiveShadow = true; scene.add(ew);
+      });
+
+      // Glowing Streetlights along main avenues
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155 });
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      for (let z = -220; z <= 220; z += 55) {
+        [-12, 12].forEach(x => {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 9, 6), poleMat);
+          pole.position.set(x, 4.5, z); scene.add(pole);
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), bulbMat);
+          bulb.position.set(x, 9.1, z); scene.add(bulb);
+        });
+      }
+    }
+
+    function addBuilding(x, z, w, h, d, base, win, sign = '') {
+      const mat = new THREE.MeshStandardMaterial({ map: makeFacadeTex(base, win, sign ? 'ঢাকা • DHAKA' : ''), roughness: 0.62, metalness: 0.18 });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, h / 2, z);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      scene.add(mesh);
+
+      if (sign) {
+        const sc = document.createElement('canvas'); sc.width = 256; sc.height = 64;
+        const sctx = sc.getContext('2d');
+        sctx.fillStyle = '#090d16'; sctx.fillRect(0, 0, 256, 64);
+        sctx.strokeStyle = '#38bdf8'; sctx.lineWidth = 4; sctx.strokeRect(2, 2, 252, 60);
+        sctx.fillStyle = '#fef08a'; sctx.font = 'bold 24px sans-serif'; sctx.textAlign = 'center';
+        sctx.fillText(sign, 128, 40);
+        const board = new THREE.Mesh(
+          new THREE.PlaneGeometry(Math.min(w * 0.9, 19), 4.2),
+          new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc) })
+        );
+        board.position.set(x, Math.min(h - 3, 16), z + d / 2 + 0.2);
+        scene.add(board);
+      }
+      colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+    }
+
+    function buildDistricts() {
+      // 1. Motijheel Financial District + Central Bank
+      addBuilding(0, -44, 30, 52, 24, '#7f1d1d', '#fef08a', 'CENTRAL BANK');
+      addBuilding(-44, -36, 22, 44, 20, '#1e293b', '#38bdf8', 'MOTIJHEEL');
+      addBuilding(44, -36, 24, 48, 22, '#0f172a', '#fde047', 'SONALI TOWER');
+      addBuilding(-44, 32, 20, 32, 18, '#334155', '#bae6fd');
+      addBuilding(44, 32, 20, 36, 18, '#0f766e', '#fde68a');
+
+      // 2. Gulshan & Banani
+      addBuilding(148, -145, 24, 38, 20, '#1e3a8a', '#bae6fd', 'GULSHAN 2');
+      addBuilding(205, -140, 22, 22, 18, '#f1f5f9', '#38bdf8', 'BANANI VILLA');
+      addBuilding(152, -205, 24, 28, 18, '#312e81', '#e0e7ff', 'DEALERSHIP');
+      addBuilding(212, -205, 18, 18, 16, '#e2e8f0', '#67e8f9');
+
+      // 3. Old Dhaka / Lalbagh Fort (Red Brick Mughal Domes)
+      const brickCols = ['#9a3412', '#991b1b', '#b45309', '#be123c'];
+      for (let i = 0; i < 9; i++) {
+        const bx = -135 - (i % 3) * 36;
+        const bz = 115 + Math.floor(i / 3) * 36;
+        addBuilding(bx, bz, 22, 14 + (i % 3) * 4, 20, brickCols[i % brickCols.length], '#fef08a', i === 0 ? 'LALBAGH FORT' : '');
+      }
+      // Mughal Dome on Lalbagh Fort
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(7, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45 })
+      );
+      dome.position.set(-135, 14, 115);
+      scene.add(dome);
+
+      // 4. Hatirjheel Lake & Illuminated Bridge + Buriganga River
+      const waterMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.14, metalness: 0.72 });
+      const lake = new THREE.Mesh(new THREE.BoxGeometry(124, 0.3, 84), waterMat);
+      lake.position.set(165, 0.08, 118);
+      scene.add(lake);
+      waterMeshes.push(lake);
+
+      const buriganga = new THREE.Mesh(new THREE.BoxGeometry(260, 0.3, 46), waterMat);
+      buriganga.position.set(-185, 0.06, 265);
+      scene.add(buriganga);
+      waterMeshes.push(buriganga);
+
+      const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(132, 1.4, 16), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
+      bridgeDeck.position.set(165, 3.6, 118);
+      scene.add(bridgeDeck);
+      const glowArchMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.85 });
+      [-38, 0, 38].forEach(ax => {
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(17, 0.85, 8, 28, Math.PI), glowArchMat);
+        arch.position.set(165 + ax, 3.8, 118);
+        scene.add(arch);
+      });
+
+      // 5. Hazrat Shahjalal Int'l Airport (HSIA)
+      const runway = new THREE.Mesh(
+        new THREE.PlaneGeometry(36, 220),
+        new THREE.MeshStandardMaterial({ map: makeRunwayTex(), roughness: 0.82 })
+      );
+      runway.rotation.x = -Math.PI / 2; runway.position.set(-170, 0.11, -175);
+      runway.receiveShadow = true; scene.add(runway);
+      addBuilding(-228, -150, 36, 18, 54, '#e2e8f0', '#38bdf8', 'HSIA TERMINAL');
+      addBuilding(-228, -225, 11, 48, 11, '#f8fafc', '#38bdf8', 'ATC TOWER');
+
+      // 6. Bike Stunt & Obstacle Park
+      const park = new THREE.Mesh(
+        new THREE.PlaneGeometry(120, 96),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+      );
+      park.rotation.x = -Math.PI / 2; park.position.set(0, 0.09, 236); scene.add(park);
+
+      const ramps = [
+        { x: -26, z: 222, h: 4.5, l: 18 },
+        { x: 0, z: 236, h: 6.5, l: 22 },
+        { x: 26, z: 222, h: 4.5, l: 18 },
+      ];
+      ramps.forEach((r, idx) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(13, 1.2, r.l), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+        m.position.set(r.x, r.h / 2, r.z);
+        m.rotation.x = -Math.atan2(r.h, r.l);
+        scene.add(m);
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(6.2, 0.55, 10, 28),
+          new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.9 })
+        );
+        ring.position.set(r.x, idx === 1 ? 10 : 7.5, r.z + 10);
+        scene.add(ring);
+        stuntRings.push(ring);
+      });
+    }
+
+    // =========================================================================
+    // 6. VEHICLES, POLICE PATROL & PLAYER
+    // =========================================================================
+    function buildVehicleMesh(type, colorHex, isPolice = false) {
+      const g = new THREE.Group();
+      if (type === 'cng') {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.5, 3.1), new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.35 }));
+        b.position.y = 1.05; b.castShadow = true; g.add(b);
+        const r = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.32, 2.8), new THREE.MeshStandardMaterial({ color: 0x047857 }));
+        r.position.y = 1.9; g.add(r);
+      } else if (type === 'rickshaw') {
+        const s = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.7, 1.8), new THREE.MeshStandardMaterial({ color: 0xe11d48 }));
+        s.position.set(0, 0.85, -0.2); g.add(s);
+        const h = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.2, 1.3), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+        h.position.set(0, 1.55, -0.5); g.add(h);
+      } else if (type === 'bike') {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.8, 2.7), new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.5 }));
+        b.position.y = 0.78; b.castShadow = true; g.add(b);
+      } else if (type === 'bus') {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.9, 7.8), new THREE.MeshStandardMaterial({ color: colorHex }));
+        b.position.y = 1.8; b.castShadow = true; g.add(b);
+      } else if (type === 'plane') {
+        const f = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.35, 15, 16), new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.45, roughness: 0.25 }));
+        f.rotation.x = Math.PI / 2; f.position.y = 2.3; g.add(f);
+        const w = new THREE.Mesh(new THREE.BoxGeometry(20, 0.38, 3.4), new THREE.MeshStandardMaterial({ color: 0x0ea5e9 }));
+        w.position.set(0, 2.1, 0.4); g.add(w);
+        const t = new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.8, 2.6), new THREE.MeshStandardMaterial({ color: 0x059669 }));
+        t.position.set(0, 4.3, -6.5); g.add(t);
+      } else {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.92, 4.5), new THREE.MeshStandardMaterial({ color: isPolice ? 0x0f172a : colorHex, metalness: 0.6, roughness: 0.22 }));
+        b.position.y = 0.88; b.castShadow = true; g.add(b);
+        const c = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.72, 2.3), new THREE.MeshStandardMaterial({ color: isPolice ? 0xf8fafc : 0x0f172a }));
+        c.position.set(0, 1.58, -0.2); g.add(c);
+        if (isPolice) {
+          const barR = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.22, 0.28), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+          barR.position.set(-0.32, 2.02, -0.2); g.add(barR);
+          const barB = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.22, 0.28), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+          barB.position.set(0.32, 2.02, -0.2); g.add(barB);
+        }
+      }
+      // Headlights
+      if (type !== 'plane') {
+        const hlMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+        [-0.7, 0.7].forEach(ox => {
+          const hl = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), hlMat);
+          hl.position.set(ox, 0.85, type === 'bus' ? 3.9 : 2.25);
+          g.add(hl);
+        });
+      }
+      return g;
+    }
+
+    function spawnVehicle(type, name, x, z, maxSpeed, color, heading = 0, isPolice = false) {
+      const mesh = buildVehicleMesh(type, color, isPolice);
+      mesh.position.set(x, 0, z); mesh.rotation.y = heading;
+      scene.add(mesh);
+      const v = { type, name, mesh, speed: 0, maxSpeed, heading, isPolice };
+      if (isPolice) policeCars.push(v);
+      else vehicles.push(v);
+      return v;
+    }
+
+    const player = { mesh: new THREE.Group(), x: 0, y: 0, z: 22, heading: 0, vy: 0, grounded: true };
+    function initEntities() {
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.35, 0.55), new THREE.MeshStandardMaterial({ color: 0x10b981 }));
+      torso.position.y = 1.65; torso.castShadow = true; player.mesh.add(torso);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), new THREE.MeshStandardMaterial({ color: 0xd69e72 }));
+      head.position.y = 2.65; player.mesh.add(head);
+      player.mesh.position.set(player.x, 0, player.z);
+      scene.add(player.mesh);
+
+      spawnVehicle('cng', 'Green CNG Auto-Rickshaw', -7, 14, 36, 0x059669, 0);
+      spawnVehicle('sports', 'Gulshan Exotic GT', 9, 14, 74, 0xef4444, 0);
+      spawnVehicle('rickshaw', 'Colorful Dhaka Rickshaw', -140, 108, 22, 0xe11d48, 1.5);
+      spawnVehicle('bus', 'Dhaka Metro Bus', 0, 66, 38, 0xd97706, 1.57);
+      spawnVehicle('bike', 'Dhaka Superbike 1000', 0, 206, 66, 0xf97316, 0);
+      spawnVehicle('plane', 'Private Jet / Airplane', -170, -165, 120, 0xf8fafc, 0);
+
+      // Police Patrol Cars
+      spawnVehicle('sports', 'DMP Patrol Unit 1', 30, -18, 44, 0x0f172a, 0, true);
+      spawnVehicle('sports', 'DMP Patrol Unit 2', -30, -18, 44, 0x0f172a, 0, true);
+    }
+
+    // Mission Beacon
+    const beacon = new THREE.Group();
+    const bRing = new THREE.Mesh(new THREE.RingGeometry(4.8, 6.8, 32), new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide }));
+    bRing.rotation.x = -Math.PI / 2; bRing.position.y = 0.35; beacon.add(bRing);
+    const bBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 4.2, 60, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.22, side: THREE.DoubleSide }));
+    bBeam.position.y = 30; beacon.add(bBeam);
+    scene.add(beacon);
+
+    function syncMissionUI() {
+      const m = MISSIONS[state.missionIdx];
+      document.getElementById('hud-m-title').textContent = m.title;
+      document.getElementById('hud-m-desc').textContent = m.desc;
+      document.getElementById('hud-m-reward').textContent = `৳${m.reward.toLocaleString()}`;
+      beacon.position.set(m.target.x, 0, m.target.z);
+      const col = m.type === 'heist' ? 0xef4444 : m.type === 'cargo' ? 0x38bdf8 : 0xfacc15;
+      bRing.material.color.setHex(col); bBeam.material.color.setHex(col);
+    }
+
+    // =========================================================================
+    // 7. INPUT, UI MODALS & WORLD FLIGHTS
+    // =========================================================================
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (!state.started) return;
+      if (e.code === 'KeyF' || e.code === 'KeyE') toggleVehicle();
+      if (e.code === 'KeyM') toggleModal('modal-map');
+      if (e.code === 'KeyV') toggleModal('modal-garage');
+      if (e.code === 'KeyB') toggleModal('modal-props');
+      if (e.code === 'KeyJ') toggleModal('modal-missions');
+      if (e.code === 'KeyG') toggleModal('modal-flights');
+      if (e.code === 'KeyR') cycleRadio();
+      if (e.code === 'KeyH') { sfx('horn'); showToast('📯 Dhaka Traffic Horn!'); }
+      if (e.code === 'Escape') closeModals();
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    function toggleVehicle() {
+      if (state.inVehicle) {
+        const v = state.inVehicle;
+        player.x = v.mesh.position.x + Math.cos(v.heading) * 3.5;
+        player.z = v.mesh.position.z - Math.sin(v.heading) * 3.5;
+        player.y = 0; v.mesh.position.y = 0;
+        player.mesh.visible = true; player.mesh.position.set(player.x, 0, player.z);
+        state.inVehicle = null;
+        document.getElementById('hud-veh').classList.add('hidden');
+        document.getElementById('hud-alt-row').classList.add('hidden');
+      } else {
+        let best = null, bd = 9;
+        for (const v of vehicles) {
+          const d = Math.hypot(v.mesh.position.x - player.x, v.mesh.position.z - player.z);
+          if (d < bd) { bd = d; best = v; }
+        }
+        if (best) {
+          state.inVehicle = best; player.mesh.visible = false; sfx('enter');
+          document.getElementById('hud-veh').classList.remove('hidden');
+          document.getElementById('hud-veh-name').textContent = best.name;
+          if (best.type === 'plane') {
+            document.getElementById('hud-alt-row').classList.remove('hidden');
+            showToast('✈️ Hold W + Space to take off! Press G for World Flights.');
+          }
+        }
+      }
+    }
+
+    let toastT = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.style.opacity = '1';
+      clearTimeout(toastT); toastT = setTimeout(() => { el.style.opacity = '0'; }, 3000);
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-cash').textContent = `৳ ${state.cash.toLocaleString()}`;
+      document.querySelectorAll('.shop-balance').forEach(el => el.textContent = `৳${state.cash.toLocaleString()}`);
+      let inc = 0;
+      PROPS_CATALOG.forEach(p => { if (state.ownedProps.has(p.id)) inc += p.income; });
+      document.getElementById('hud-income').textContent = `+৳${inc.toLocaleString()} / cycle`;
+      document.querySelectorAll('#hud-stars span').forEach((s, i) => s.className = i < state.wanted ? 'star-on' : 'star-off');
+
+      let dName = 'Dhaka Suburbs';
+      for (const d of DISTRICTS) if (Math.hypot(player.x - d.x, player.z - d.z) < d.r) { dName = d.name; break; }
+      document.getElementById('hud-district').textContent = dName;
+
+      const hr = Math.floor(state.timeOfDay) % 24;
+      const mn = Math.floor((state.timeOfDay % 1) * 60);
+      document.getElementById('hud-time').textContent = `${String(hr).padStart(2,'0')}:${String(mn).padStart(2,'0')}`;
+    }
+
+    function closeModals() {
+      document.querySelectorAll('.modal').forEach(m => { m.classList.add('hidden'); m.classList.remove('flex'); });
+    }
+    function toggleModal(id) {
+      const el = document.getElementById(id);
+      const show = el.classList.contains('hidden');
+      closeModals();
+      if (!show) return;
+      el.classList.remove('hidden'); el.classList.add('flex');
+      if (id === 'modal-map') drawMap(document.getElementById('fullmap'), true);
+      if (id === 'modal-garage') renderGarage();
+      if (id === 'modal-props') renderProps();
+      if (id === 'modal-missions') renderMissions();
+      if (id === 'modal-flights') renderFlights();
+    }
+
+    document.querySelectorAll('.modal-close').forEach(b => b.addEventListener('click', closeModals));
+    document.querySelectorAll('.quick-btn').forEach(b => b.addEventListener('click', () => toggleModal(b.dataset.modal)));
+    document.getElementById('minimap-btn').addEventListener('click', () => toggleModal('modal-map'));
+    document.getElementById('btn-radio').addEventListener('click', cycleRadio);
+    document.getElementById('btn-mobile-f').addEventListener('click', toggleVehicle);
+
+    function renderGarage() {
+      const box = document.getElementById('list-garage'); box.innerHTML = '';
+      VEHICLES_CATALOG.forEach(v => {
+        const div = document.createElement('div');
+        div.className = 'bg-white/5 border border-white/10 rounded-2xl p-3.5 flex flex-col justify-between gap-2';
+        div.innerHTML = `<div><div class="font-bold text-sm text-white">${v.name}</div><div class="text-[11px] text-slate-400 mt-0.5">${v.desc}</div></div>
+        <div class="flex items-center justify-between"><span class="font-gta text-sm font-bold text-emerald-400">৳${v.price.toLocaleString()}</span>
+        <button class="px-3 py-1 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950">Buy &amp; Spawn</button></div>`;
+        div.querySelector('button').onclick = () => {
+          if (state.cash < v.price) return showToast('❌ Not enough BDT (৳)!');
+          state.cash -= v.price; sfx('cash');
+          spawnVehicle(v.type, v.name, player.x + 5, player.z + 5, v.speed, v.color, player.heading);
+          updateHUD(); closeModals(); showToast(`🚗 ${v.name} spawned beside you!`);
+        };
+        box.appendChild(div);
+      });
+    }
+
+    function renderProps() {
+      const box = document.getElementById('list-props'); box.innerHTML = '';
+      PROPS_CATALOG.forEach(p => {
+        const owned = state.ownedProps.has(p.id);
+        const div = document.createElement('div');
+        div.className = 'bg-white/5 border border-white/10 rounded-2xl p-3.5 flex flex-col justify-between gap-2';
+        div.innerHTML = `<div><div class="flex items-center justify-between"><span class="font-bold text-sm text-white">${p.name}</span><span class="text-[10px] text-emerald-300">+৳${p.income.toLocaleString()}/10s</span></div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${p.kind} • ${p.desc}</div></div>
+        <div class="flex items-center justify-between"><span class="font-gta text-sm font-bold text-emerald-400">৳${p.price.toLocaleString()}</span>
+        <button class="px-3 py-1 rounded-xl text-xs font-bold ${owned ? 'bg-white/10 text-slate-400' : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'}">${owned ? 'Owned' : 'Buy'}</button></div>`;
+        if (!owned) div.querySelector('button').onclick = () => {
+          if (state.cash < p.price) return showToast('❌ Not enough BDT (৳)!');
+          state.cash -= p.price; state.ownedProps.add(p.id); sfx('cash');
+          updateHUD(); renderProps(); showToast(`🏢 Purchased ${p.name}!`);
+        };
+        box.appendChild(div);
+      });
+    }
+
+    function renderMissions() {
+      const box = document.getElementById('list-missions'); box.innerHTML = '';
+      MISSIONS.forEach((m, idx) => {
+        const div = document.createElement('div');
+        div.className = 'bg-white/5 border border-white/10 rounded-2xl p-3.5 flex flex-col justify-between gap-2';
+        div.innerHTML = `<div><div class="font-bold text-sm text-white">${m.title}</div><div class="text-[11px] text-slate-400 mt-0.5">${m.desc}</div></div>
+        <div class="flex items-center justify-between"><span class="font-gta text-sm font-bold text-amber-300">৳${m.reward.toLocaleString()}</span>
+        <button class="px-3 py-1 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950">Start</button></div>`;
+        div.querySelector('button').onclick = () => {
+          state.missionIdx = idx; syncMissionUI(); closeModals();
+          showToast(`🎯 Mission Active: ${m.title}`);
+        };
+        box.appendChild(div);
+      });
+    }
+
+    function renderFlights() {
+      const box = document.getElementById('list-flights'); box.innerHTML = '';
+      COUNTRIES.forEach(c => {
+        const here = state.country.id === c.id;
+        const div = document.createElement('div');
+        div.className = 'bg-white/5 border border-sky-400/20 rounded-2xl p-3.5 flex flex-col justify-between gap-2';
+        div.innerHTML = `<div><div class="font-bold text-sm text-white">${c.flag} ${c.name} <span class="text-sky-300 text-xs">(${c.code})</span></div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${c.bonus ? `Landing bonus: +৳${c.bonus.toLocaleString()}` : 'Home base in Bangladesh'}</div></div>
+        <div class="flex items-center justify-between"><span class="font-gta text-xs font-bold text-amber-300">${c.fare ? `Fare: ৳${c.fare.toLocaleString()}` : 'FREE'}</span>
+        <button class="px-3 py-1 rounded-xl text-xs font-bold ${here ? 'bg-white/10 text-slate-400' : 'bg-sky-400 hover:bg-sky-300 text-slate-950'}">${here ? 'Here' : 'Fly Now'}</button></div>`;
+        if (!here) div.querySelector('button').onclick = () => flyTo(c);
+        box.appendChild(div);
+      });
+    }
+
+    function flyTo(c) {
+      if (state.cash < c.fare) return showToast(`❌ Ticket costs ৳${c.fare.toLocaleString()}`);
+      state.cash -= c.fare; closeModals();
+      const ft = document.getElementById('flight-transition');
+      document.getElementById('ft-title').textContent = `Flying to ${c.flag} ${c.name}`;
+      document.getElementById('ft-sub').textContent = `Route: DAC → ${c.code}`;
+      ft.classList.add('active');
+      setTimeout(() => {
+        state.country = c;
+        scene.background.setHex(c.sky); scene.fog.color.setHex(c.fog);
+        if (c.bonus) { state.cash += c.bonus; sfx('cash'); }
+        document.getElementById('hud-country-flag').textContent = c.flag;
+        document.getElementById('hud-country').textContent = c.name.split(',')[0];
+        updateHUD(); ft.classList.remove('active');
+        showToast(c.bonus ? `✈️ Landed in ${c.name}! Bonus +৳${c.bonus.toLocaleString()}` : '✈️ Welcome back to Dhaka!');
+      }, 2000);
+    }
+
+    // =========================================================================
+    // 8. MINIMAP & FULL MAP
+    // =========================================================================
+    function drawMap(el, full) {
+      const ctx = el.getContext('2d');
+      const w = el.width, h = el.height;
+      ctx.fillStyle = '#070b14'; ctx.fillRect(0, 0, w, h);
+      const mx = x => ((x + HALF) / WORLD_SIZE) * w;
+      const mz = z => ((z + HALF) / WORLD_SIZE) * h;
+
+      DISTRICTS.forEach(d => {
+        ctx.beginPath(); ctx.arc(mx(d.x), mz(d.z), (d.r / WORLD_SIZE) * w * 0.78, 0, Math.PI * 2);
+        ctx.fillStyle = d.color + '2a'; ctx.fill();
+        ctx.strokeStyle = d.color + 'aa'; ctx.lineWidth = full ? 2 : 1; ctx.stroke();
+        if (full) {
+          ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 12px Inter, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(d.name, mx(d.x), mz(d.z));
+        }
+      });
+
+      ctx.strokeStyle = 'rgba(148,163,184,0.35)'; ctx.lineWidth = full ? 4 : 2;
+      [-180, -90, 0, 90, 180].forEach(p => {
+        ctx.beginPath(); ctx.moveTo(mx(p), 0); ctx.lineTo(mx(p), h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, mz(p)); ctx.lineTo(w, mz(p)); ctx.stroke();
+      });
+
+      const m = MISSIONS[state.missionIdx];
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(mx(m.target.x), mz(m.target.z), full ? 8 : 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(mx(0), mz(-26), full ? 6 : 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(mx(-170), mz(-165), full ? 6 : 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(mx(player.x), mz(player.z), full ? 7 : 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    function hitsWall(x, z, pad = 1.6) {
+      if (Math.abs(x) > HALF - 5 || Math.abs(z) > HALF - 5) return true;
+      for (const c of colliders) {
+        if (x > c.minX - pad && x < c.maxX + pad && z > c.minZ - pad && z < c.maxZ + pad) return true;
+      }
+      return false;
+    }
+
+    // =========================================================================
+    // 9. MAIN ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const miniCanvas = document.getElementById('minimap');
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const now = performance.now();
+
+      // Subtle animated water ripples & rotating stunt rings
+      waterMeshes.forEach(w => { w.position.y = 0.07 + Math.sin(now * 0.002) * 0.05; });
+      stuntRings.forEach(r => { r.rotation.z += dt * 1.2; });
+      bRing.rotation.z += dt * 1.5;
+
+      if (state.started) {
+        // Gentle Day/Night progression
+        state.timeOfDay = (state.timeOfDay + dt * 0.08) % 24;
+        // Passive income cycle every 10s
+        if (now - state.lastIncome > 10000) {
+          state.lastIncome = now;
+          let inc = 0; PROPS_CATALOG.forEach(p => { if (state.ownedProps.has(p.id)) inc += p.income; });
+          if (inc > 0) { state.cash += inc; showToast(`💰 Passive Income: +৳${inc.toLocaleString()}`); }
+        }
+
+        const fwd = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+        const turn = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0);
+        const boost = keys['ShiftLeft'] || keys['ShiftRight'];
+
+        if (state.inVehicle) {
+          const v = state.inVehicle;
+          const acc = v.type === 'plane' ? 30 : v.type === 'sports' ? 46 : 28;
+          if (fwd !== 0) v.speed += fwd * acc * dt;
+          else v.speed *= Math.pow(0.26, dt);
+          if (keys['Space'] && v.type !== 'plane') v.speed *= Math.pow(0.08, dt);
+
+          const ms = v.maxSpeed * (boost ? 1.28 : 1);
+          v.speed = Math.max(-ms * 0.4, Math.min(ms, v.speed));
+          if (Math.abs(v.speed) > 0.6) v.heading += turn * (v.type === 'bike' ? 2.9 : 2.1) * dt * (v.speed >= 0 ? 1 : -1);
+
+          const nx = v.mesh.position.x + Math.sin(v.heading) * v.speed * dt;
+          const nz = v.mesh.position.z + Math.cos(v.heading) * v.speed * dt;
+
+          if (v.type === 'plane') {
+            v.mesh.position.x = nx; v.mesh.position.z = nz;
+            if (keys['Space'] && Math.abs(v.speed) > 18) v.mesh.position.y = Math.min(110, v.mesh.position.y + 24 * dt);
+            else if (v.mesh.position.y > 0 && Math.abs(v.speed) < 16) v.mesh.position.y = Math.max(0, v.mesh.position.y - 18 * dt);
+            document.getElementById('hud-alt').textContent = Math.round(v.mesh.position.y * 36);
+          } else {
+            if (!hitsWall(nx, nz, v.type === 'bus' ? 2.8 : 1.9)) {
+              v.mesh.position.x = nx; v.mesh.position.z = nz;
+            } else { v.speed *= -0.35; }
+          }
+
+          v.mesh.rotation.y = v.heading;
+          player.x = v.mesh.position.x; player.y = v.mesh.position.y; player.z = v.mesh.position.z; player.heading = v.heading;
+          document.getElementById('hud-speed').textContent = Math.round(Math.abs(v.speed) * 2.5);
+          document.getElementById('hud-prompt').classList.add('hidden');
+          camera.fov = THREE.MathUtils.lerp(camera.fov, boost && Math.abs(v.speed) > 18 ? 72 : 62, 0.08);
+          camera.updateProjectionMatrix();
+        } else {
+          const spd = boost ? 22 : 14;
+          player.heading += turn * 2.7 * dt;
+          const nx = player.x + Math.sin(player.heading) * fwd * spd * dt;
+          const nz = player.z + Math.cos(player.heading) * fwd * spd * dt;
+          if (!hitsWall(nx, nz, 1.1)) { player.x = nx; player.z = nz; }
+          if (keys['Space'] && player.grounded) { player.vy = 9.5; player.grounded = false; }
+          player.vy -= 22 * dt; player.y += player.vy * dt;
+          if (player.y <= 0) { player.y = 0; player.vy = 0; player.grounded = true; }
+          player.mesh.position.set(player.x, player.y, player.z);
+          player.mesh.rotation.y = player.heading;
+
+          let near = null;
+          for (const v of vehicles) if (Math.hypot(v.mesh.position.x - player.x, v.mesh.position.z - player.z) < 9) { near = v; break; }
+          const pr = document.getElementById('hud-prompt');
+          if (near) { pr.textContent = `Press F to Enter ${near.name}`; pr.classList.remove('hidden'); }
+          else pr.classList.add('hidden');
+        }
+
+        // Police Chase AI when Wanted > 0
+        if (state.wanted > 0) {
+          policeCars.forEach(p => {
+            const dx = player.x - p.mesh.position.x;
+            const dz = player.z - p.mesh.position.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist > 6 && dist < 240) {
+              p.heading = Math.atan2(dx, dz);
+              p.mesh.rotation.y = p.heading;
+              const pSpd = 18 + state.wanted * 3;
+              const nx = p.mesh.position.x + Math.sin(p.heading) * pSpd * dt;
+              const nz = p.mesh.position.z + Math.cos(p.heading) * pSpd * dt;
+              if (!hitsWall(nx, nz, 1.8)) { p.mesh.position.x = nx; p.mesh.position.z = nz; }
+            }
+          });
+        }
+
+        // Mission Completion
+        const m = MISSIONS[state.missionIdx];
+        if (Math.hypot(player.x - m.target.x, player.z - m.target.z) < 10) {
+          state.cash += m.reward; sfx('cash');
+          if (m.wanted > 0) {
+            state.wanted = m.wanted; sfx('alarm');
+            showToast(`🚨 CENTRAL BANK ROBBED! +৳${m.reward.toLocaleString()}! Escape Police!`);
+          } else {
+            state.wanted = Math.max(0, state.wanted - 1);
+            showToast(`✅ ${m.title} Complete! +৳${m.reward.toLocaleString()}`);
+          }
+          state.missionIdx = (state.missionIdx + 1) % MISSIONS.length;
+          syncMissionUI();
+        }
+
+        // Chase Camera
+        const cd = state.inVehicle ? (state.inVehicle.type === 'plane' ? 29 : 14) : 9.5;
+        const ch = state.inVehicle ? (state.inVehicle.type === 'plane' ? 11 : 6.4) : 4.8;
+        camera.position.lerp(new THREE.Vector3(
+          player.x - Math.sin(player.heading) * cd,
+          player.y + ch,
+          player.z - Math.cos(player.heading) * cd
+        ), 0.12);
+        camera.lookAt(player.x, player.y + 2.2, player.z);
+
+        drawMap(miniCanvas, false);
+        updateHUD();
+      } else {
+        const t = now * 0.00022;
+        camera.position.set(Math.cos(t) * 95, 42, Math.sin(t) * 95);
+        camera.lookAt(0, 10, -25);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    document.getElementById('btn-play').addEventListener('click', () => {
+      initAudio(); state.started = true; state.lastIncome = performance.now();
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('hud').classList.remove('hidden');
+      syncMissionUI(); updateHUD();
+      showToast('Welcome to Dhaka Vice! Press F near a vehicle to drive.');
+    });
+
+    buildGroundAndRoads();
+    buildDistricts();
+    initEntities();
+    window.onload = () => animate();
+  </script>
+</body>
+</html>
